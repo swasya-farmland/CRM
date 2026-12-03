@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swasya CRM Hub — Real-Time Task &amp; Desk Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        .drawer-closed {
+            transform: translateX(100%);
+        }
+        .drawer-open {
+            transform: translateX(0);
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .animate-pulse-dot {
+            animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex bg-slate-50 text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs hidden lg:hidden"></div>
+
+    <!-- ========================================================= -->
+    <!-- FIXED LEFT SIDEBAR                                        -->
+    <!-- ========================================================= -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+        <!-- Brand Header -->
+        <div class="px-5 py-5 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm font-bold tracking-tight text-slate-900 truncate">Swasya CRM Hub</h1>
+                    <p class="text-[11px] text-slate-500 truncate">Real-Time Task &amp; Desk Tracker</p>
+                </div>
+            </div>
+            <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Primary CTA -->
+        <div class="px-4 pt-4 pb-2">
+            <button onclick="openNewTaskModal()" class="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-all cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>New Task</span>
+            </button>
+        </div>
+
+        <!-- Navigation Views -->
+        <nav class="flex-1 px-3 py-3 space-y-1 overflow-y-auto" aria-label="Main Navigation">
+            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Workspace</p>
+
+            <button id="nav-desk" onclick="switchView('desk')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <i data-lucide="monitor" class="w-4 h-4"></i>
+                    <span>Live Desk</span>
+                </span>
+                <span id="badge-nav-desk" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">0</span>
+            </button>
+
+            <button id="nav-queue" onclick="switchView('queue')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <i data-lucide="list-ordered" class="w-4 h-4"></i>
+                    <span>Priority Queue</span>
+                </span>
+                <span id="badge-nav-queue" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">0</span>
+            </button>
+
+            <button id="nav-completed" onclick="switchView('completed')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Completed</span>
+                </span>
+                <span id="badge-nav-completed" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">0</span>
+            </button>
+
+            <button id="nav-reminders" onclick="switchView('reminders')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                    <span>Reminders &amp; Log</span>
+                </span>
+                <span id="badge-nav-reminders" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-600">0</span>
+            </button>
+        </nav>
+
+        <!-- Sidebar Footer: Live Sync Status -->
+        <div class="p-3 border-t border-slate-100">
+            <button onclick="openDbModal()" id="db-status-btn" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100 transition-colors cursor-pointer text-left">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                    <div class="min-w-0">
+                        <p id="db-status-label" class="text-xs font-semibold text-slate-800 truncate">Local Mode — Setup DB</p>
+                        <p id="db-status-sub" class="text-[10px] text-slate-500 truncate">Click to connect Supabase</p>
+                    </div>
+                </div>
+                <i data-lucide="database" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ========================================================= -->
+    <!-- MAIN CONTENT SHELL                                        -->
+    <!-- ========================================================= -->
+    <div class="flex-1 flex flex-col min-w-0 lg:pl-64">
+        <!-- Compact Top Header -->
+        <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 -ml-2 rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div class="min-w-0">
+                    <h2 id="view-title" class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Live Desk</h2>
+                    <p id="view-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">Real-time visibility into Sandhya &amp; Ashwathy's active workload</p>
+                </div>
+            </div>
+
+            <!-- Right Controls: Active User Perspective -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                    <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <label for="acting-as-select" class="text-xs text-slate-500 hidden md:inline">Acting as:</label>
+                    <select id="acting-as-select" class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer">
+                        <option value="Team Member">All Team</option>
+                        <optgroup label="CRM Team">
+                            <option value="Sandhya">Sandhya (CRM Head)</option>
+                            <option value="Ashwathy">Ashwathy (Junior CRM)</option>
+                        </optgroup>
+                        <optgroup label="Founders">
+                            <option value="Nijish">Nijish (Founder)</option>
+                            <option value="Ashrith">Ashrith (Founder)</option>
+                            <option value="Avinash">Avinash (Founder)</option>
+                        </optgroup>
+                        <optgroup label="Sales Team">
+                            <option value="Akshith">Akshith (Sales)</option>
+                            <option value="Sandy">Sandy (Sales)</option>
+                            <option value="Sharan">Sharan (Sales)</option>
+                            <option value="Hema">Hema (Sales)</option>
+                            <option value="Apeksh">Apeksh (Sales)</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dynamic View Container -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+            <!-- ===================================================== -->
+            <!-- VIEW 1: LIVE DESK                                     -->
+            <!-- ===================================================== -->
+            <section id="view-desk" class="space-y-6">
+                <!-- Compact KPI Strip -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Active Tasks</p>
+                            <p id="kpi-active" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Urgent Pending</p>
+                            <p id="kpi-urgent" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Completed Today</p>
+                            <p id="kpi-completed-today" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <div onclick="switchView('reminders')" class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between cursor-pointer hover:border-slate-300 transition-colors">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">Overdue Alerts</p>
+                            <p id="kpi-overdue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Unassigned Callout Strip (Hidden when 0 unassigned tasks) -->
+                <div id="unassigned-callout" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 text-sm text-amber-900">
+                        <i data-lucide="inbox" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                        <span><strong id="unassigned-count">0</strong> unassigned open task(s) waiting in the queue.</span>
+                    </div>
+                    <button onclick="filterUnassignedInQueue()" class="text-xs font-semibold text-amber-900 bg-white border border-amber-200 hover:bg-amber-100/60 px-3 py-1.5 rounded-xl cursor-pointer transition-colors">
+                        View &amp; Assign &rarr;
+                    </button>
+                </div>
+
+                <!-- Two Spacious Side-by-Side Live Status Cards -->
+                <div id="crm-desk-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                    <!-- Rendered dynamically for Sandhya (CRM Head) & Ashwathy (Junior CRM) -->
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- VIEW 2: PRIORITY QUEUE                                -->
+            <!-- ===================================================== -->
+            <section id="view-queue" class="hidden space-y-4">
+                <!-- Clean Filter Bar -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2.5">
+                    <div class="relative flex-1 min-w-[200px]">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="q-search" placeholder="Search task, client, or plot reference..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-slate-400">
+                    </div>
+
+                    <select id="q-category" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">All Categories</option>
+                        <option value="Legal">Legal</option>
+                        <option value="Documentation">Documentation</option>
+                        <option value="Receipt">Receipt</option>
+                    </select>
+
+                    <select id="q-assignee" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">All Assignees</option>
+                        <option value="Sandhya">Sandhya (CRM Head)</option>
+                        <option value="Ashwathy">Ashwathy (Junior CRM)</option>
+                        <option value="Unassigned">Unassigned</option>
+                    </select>
+
+                    <select id="q-requester" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">All Requesters</option>
+                        <optgroup label="Founders">
+                            <option value="Nijish">Nijish</option>
+                            <option value="Ashrith">Ashrith</option>
+                            <option value="Avinash">Avinash</option>
+                        </optgroup>
+                        <optgroup label="Sales Team">
+                            <option value="Akshith">Akshith</option>
+                            <option value="Sandy">Sandy</option>
+                            <option value="Sharan">Sharan</option>
+                            <option value="Hema">Hema</option>
+                            <option value="Apeksh">Apeksh</option>
+                        </optgroup>
+                    </select>
+
+                    <select id="q-priority" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">All Priorities</option>
+                        <option value="Urgent">Urgent</option>
+                        <option value="High">High</option>
+                        <option value="Normal">Normal</option>
+                    </select>
+
+                    <button id="q-reset" onclick="resetQueueFilters()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-900 px-2.5 py-2 cursor-pointer">
+                        Reset
+                    </button>
+                </div>
+
+                <!-- Auto-Ranked Queue Container -->
+                <div id="queue-list-container" class="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- VIEW 3: COMPLETED ARCHIVE                             -->
+            <!-- ===================================================== -->
+            <section id="view-completed" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2.5">
+                    <div class="relative flex-1 min-w-[200px]">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="c-search" placeholder="Search completed tasks..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-slate-400">
+                    </div>
+                    <select id="c-category" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">All Categories</option>
+                        <option value="Legal">Legal</option>
+                        <option value="Documentation">Documentation</option>
+                        <option value="Receipt">Receipt</option>
+                    </select>
+                    <select id="c-assignee" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:border-slate-400 cursor-pointer">
+                        <option value="All">Completed By: All</option>
+                        <option value="Sandhya">Sandhya</option>
+                        <option value="Ashwathy">Ashwathy</option>
+                    </select>
+                </div>
+
+                <div id="completed-list-container" class="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- VIEW 4: REMINDERS & ACTIVITY LOG                      -->
+            <!-- ===================================================== -->
+            <section id="view-reminders" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <!-- Left 7 cols: 6h / 12h Reminder Monitor -->
+                <div class="xl:col-span-7 space-y-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">6h / 12h Reminder Monitor</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Flags open tasks untouched past the active threshold.</p>
+                            </div>
+                            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl">
+                                <button id="btn-thresh-6" onclick="setReminderThreshold(6)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer">6 Hours</button>
+                                <button id="btn-thresh-12" onclick="setReminderThreshold(12)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer">12 Hours</button>
+                            </div>
+                        </div>
+
+                        <div id="overdue-tasks-list" class="space-y-2.5">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- WhatsApp / Email Digest Generator -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Reminder Digest Preview</h3>
+                                <p class="text-xs text-slate-500">Formatted for WhatsApp or Email to Sandhya &amp; Ashwathy</p>
+                            </div>
+                            <button onclick="copyReminderDigest()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer transition-colors">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span>Copy Digest</span>
+                            </button>
+                        </div>
+                        <pre id="reminder-digest-preview" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs font-mono text-slate-700 whitespace-pre-wrap leading-relaxed overflow-x-auto"></pre>
+                    </div>
+                </div>
+
+                <!-- Right 5 cols: Chronological Activity Log -->
+                <div class="xl:col-span-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col max-h-[680px]">
+                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Activity Log</h3>
+                                <p class="text-xs text-slate-500">Chronological audit trail of team actions</p>
+                            </div>
+                            <span id="activity-log-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+                        </div>
+                        <div id="activity-log-list" class="flex-1 overflow-y-auto pt-3 space-y-3">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: + NEW TASK                                         -->
+    <!-- ========================================================= -->
+    <div id="new-task-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Create New Task</h3>
+                    <p class="text-xs text-slate-500">Log a legal, documentation, or receipt task for CRM</p>
+                </div>
+                <button onclick="closeNewTaskModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="new-task-form" class="p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Requested By *</label>
+                        <select id="nt-requester" required class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                            <optgroup label="Founders">
+                                <option value="Nijish">Nijish (Founder)</option>
+                                <option value="Ashrith">Ashrith (Founder)</option>
+                                <option value="Avinash">Avinash (Founder)</option>
+                            </optgroup>
+                            <optgroup label="Sales Team">
+                                <option value="Akshith" selected>Akshith</option>
+                                <option value="Sandy">Sandy</option>
+                                <option value="Sharan">Sharan</option>
+                                <option value="Hema">Hema</option>
+                                <option value="Apeksh">Apeksh</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+                        <select id="nt-category" required class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                            <option value="Legal">Legal</option>
+                            <option value="Documentation">Documentation</option>
+                            <option value="Receipt">Receipt</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Priority *</label>
+                        <select id="nt-priority" required class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                            <option value="Urgent">Urgent</option>
+                            <option value="High" selected>High</option>
+                            <option value="Normal">Normal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Assign To</label>
+                        <select id="nt-assignee" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                            <option value="Unassigned">Unassigned</option>
+                            <option value="Sandhya">Sandhya (CRM Head)</option>
+                            <option value="Ashwathy">Ashwathy (Junior CRM)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Client / Plot Reference *</label>
+                    <input type="text" id="nt-plot" required placeholder="e.g., Plot 14 - Sakleshpur (Client Name)" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Task Title *</label>
+                    <input type="text" id="nt-title" required placeholder="e.g., Sale Agreement Legal Verification" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Concern Details</label>
+                    <textarea id="nt-notes" rows="3" placeholder="Add context, payment UTR, document links, or deadlines..." class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500 resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeNewTaskModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-xs cursor-pointer">Create Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SLIDE-OVER DRAWER: TASK DETAILS & CONCERNS THREAD         -->
+    <!-- ========================================================= -->
+    <div id="drawer-backdrop" onclick="closeTaskDrawer()" class="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-xs hidden"></div>
+    <aside id="task-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl flex flex-col transition-transform duration-200 ease-out drawer-closed">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <div id="drawer-badges" class="flex flex-wrap items-center gap-1.5 mb-1.5"></div>
+                <h3 id="drawer-title" class="text-base font-bold text-slate-900 leading-snug"></h3>
+                <p id="drawer-plot" class="text-xs text-slate-500 mt-0.5"></p>
+            </div>
+            <button onclick="closeTaskDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+            <!-- Quick Controls -->
+            <div id="drawer-controls" class="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex flex-wrap items-center gap-2"></div>
+
+            <!-- Notes -->
+            <div>
+                <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Notes &amp; Context</h4>
+                <p id="drawer-notes" class="text-sm text-slate-700 bg-slate-50/70 p-3.5 rounded-xl border border-slate-100 whitespace-pre-line leading-relaxed"></p>
+            </div>
+
+            <!-- Metadata -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-2.5 rounded-xl border border-slate-100 bg-white">
+                    <span class="text-slate-400 block">Requested By</span>
+                    <span id="drawer-requester" class="font-semibold text-slate-800 mt-0.5 block"></span>
+                </div>
+                <div class="p-2.5 rounded-xl border border-slate-100 bg-white">
+                    <span class="text-slate-400 block">Created</span>
+                    <span id="drawer-created" class="font-semibold text-slate-800 mt-0.5 block"></span>
+                </div>
+                <div class="p-2.5 rounded-xl border border-slate-100 bg-white">
+                    <span class="text-slate-400 block">Last Updated</span>
+                    <span id="drawer-updated" class="font-semibold text-slate-800 mt-0.5 block"></span>
+                </div>
+                <div class="p-2.5 rounded-xl border border-slate-100 bg-white">
+                    <span class="text-slate-400 block">Status</span>
+                    <span id="drawer-status" class="font-semibold text-slate-800 mt-0.5 block"></span>
+                </div>
+            </div>
+
+            <!-- Concerns & Updates Thread -->
+            <div>
+                <div class="flex items-center justify-between mb-2.5">
+                    <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Concerns &amp; Updates</h4>
+                    <span id="drawer-comment-count" class="text-xs font-medium text-slate-500">0</span>
+                </div>
+                <div id="drawer-comments" class="space-y-2.5"></div>
+            </div>
+        </div>
+
+        <!-- Post Concern Form -->
+        <form id="comment-form" class="p-4 border-t border-slate-200 bg-slate-50/70 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-medium text-slate-500">Post as:</label>
+                <select id="comment-author" class="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none">
+                    <optgroup label="CRM Team">
+                        <option value="Sandhya">Sandhya (CRM Head)</option>
+                        <option value="Ashwathy">Ashwathy (Junior CRM)</option>
+                    </optgroup>
+                    <optgroup label="Founders">
+                        <option value="Nijish">Nijish (Founder)</option>
+                        <option value="Ashrith">Ashrith (Founder)</option>
+                        <option value="Avinash">Avinash (Founder)</option>
+                    </optgroup>
+                    <optgroup label="Sales Team">
+                        <option value="Akshith">Akshith</option>
+                        <option value="Sandy">Sandy</option>
+                        <option value="Sharan">Sharan</option>
+                        <option value="Hema">Hema</option>
+                        <option value="Apeksh">Apeksh</option>
+                    </optgroup>
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="comment-text" required placeholder="Add a concern, blocker, or update..." class="flex-1 px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500">
+                <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl cursor-pointer shrink-0">Post</button>
+            </div>
+        </form>
+    </aside>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: DATABASE SETUP (SUPABASE + LOCAL MODE)             -->
+    <!-- ========================================================= -->
+    <div id="db-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Database &amp; Realtime Setup</h3>
+                    <p class="text-xs text-slate-500">Connect Supabase for live multi-user sync, or use Local Mode for testing.</p>
+                </div>
+                <button onclick="closeDbModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5">
+                <!-- Credentials Form -->
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Project URL</label>
+                        <input type="url" id="db-url-input" placeholder="https://your-project-id.supabase.co" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-slate-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+                        <input type="password" id="db-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-slate-500 font-mono">
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button onclick="saveAndConnectSupabase()" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer">
+                            Save &amp; Connect
+                        </button>
+                        <button onclick="disconnectSupabase()" id="btn-disconnect-db" class="hidden px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">
+                            Switch to Local Mode
+                        </button>
+                        <span id="db-test-msg" class="text-xs font-medium text-slate-500"></span>
+                    </div>
+                </div>
+
+                <!-- SQL Setup Snippet -->
+                <div class="border-t border-slate-100 pt-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-slate-800">1-Click Supabase SQL Setup</h4>
+                        <button onclick="copySqlSnippet()" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg cursor-pointer">
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                            <span>Copy SQL</span>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Run this once in your Supabase <strong>SQL Editor</strong> to create the 3 tables and enable Realtime.</p>
+                    <pre id="sql-snippet" class="bg-slate-900 text-slate-100 rounded-xl p-3.5 text-[11px] font-mono overflow-x-auto leading-relaxed max-h-48">CREATE TABLE IF NOT EXISTS tasks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  plot_ref text NOT NULL,
+  category text NOT NULL,
+  priority text NOT NULL,
+  requested_by text NOT NULL,
+  assigned_to text NOT NULL DEFAULT 'Unassigned',
+  status text NOT NULL DEFAULT 'Pending',
+  notes text DEFAULT '',
+  comments jsonb DEFAULT '[]'::jsonb,
+  created_at bigint NOT NULL,
+  started_at bigint,
+  updated_at bigint NOT NULL,
+  completed_at bigint
+);
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor text NOT NULL,
+  action text NOT NULL,
+  created_at bigint NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crm_settings (
+  id text PRIMARY KEY,
+  crm_status jsonb NOT NULL,
+  reminder_hours int NOT NULL DEFAULT 6
+);
+
+INSERT INTO crm_settings (id, crm_status, reminder_hours)
+VALUES ('default', '{"Sandhya":"Available","Ashwathy":"Available"}'::jsonb, 6)
+ON CONFLICT (id) DO NOTHING;
+
+-- Enable Realtime on all 3 tables
+ALTER PUBLICATION supabase_realtime ADD TABLE tasks, activity_logs, crm_settings;</pre>
+                </div>
+
+                <!-- Local Mode Reset Option -->
+                <div id="local-reset-section" class="border-t border-slate-100 pt-4 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-800">Reset Local Data</p>
+                        <p class="text-[11px] text-slate-500">Clears all locally stored test tasks and logs.</p>
+                    </div>
+                    <div id="reset-confirm-wrap">
+                        <button onclick="showResetConfirm()" class="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer">
+                            Clear Local Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- APPLICATION SCRIPT                                        -->
+    <!-- ========================================================= -->
+    <script>
+        // =========================================================
+        // SUPABASE CREDENTIALS (Optional: Hardcode for GitHub Pages)
+        // You can also enter these directly in the app's Database Setup modal.
+        // =========================================================
+        const SUPABASE_URL = '';
+        const SUPABASE_ANON_KEY = '';
+
+        // =========================================================
+        // CONSTANTS & TEAM DEFINITIONS
+        // =========================================================
+        const CRM_TEAM = [
+            { name: 'Sandhya', role: 'CRM Head', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/80' },
+            { name: 'Ashwathy', role: 'Junior CRM', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200/80' }
+        ];
+        const FOUNDERS = ['Nijish', 'Ashrith', 'Avinash'];
+        const SALES_TEAM = ['Akshith', 'Sandy', 'Sharan', 'Hema', 'Apeksh'];
+        const AVAILABILITY_OPTIONS = ['Available', 'Working on Task', 'In Meeting', 'Site Visit', 'Away'];
+        const PRIORITY_WEIGHT = { 'Urgent': 1, 'High': 2, 'Normal': 3 };
+        const STATUS_WEIGHT = { 'In Progress': 1, 'Pending': 2, 'Completed': 3 };
+
+        const LS_KEYS = {
+            TASKS: 'swasya_crm_tasks_v1',
+            LOGS: 'swasya_crm_logs_v1',
+            SETTINGS: 'swasya_crm_settings_v1',
+            SB_URL: 'swasya_sb_url',
+            SB_KEY: 'swasya_sb_key'
+        };
+
+        // =========================================================
+        // APPLICATION STATE (Starts completely empty — 0 seed data)
+        // =========================================================
+        let supabaseClient = null;
+        let realtimeChannel = null;
+        let isSupabaseConnected = false;
+
+        let state = {
+            view: 'desk',
+            actingAs: 'Team Member',
+            selectedTaskId: null,
+            tasks: [],
+            logs: [],
+            settings: {
+                crm_status: { Sandhya: 'Available', Ashwathy: 'Available' },
+                reminder_hours: 6
+            },
+            queueFilters: {
+                search: '',
+                category: 'All',
+                assignee: 'All',
+                requester: 'All',
+                priority: 'All'
+            },
+            completedFilters: {
+                search: '',
+                category: 'All',
+                assignee: 'All'
+            }
+        };
+
+        // =========================================================
+        // INITIALIZATION & DATA LAYER (SUPABASE + LOCAL FALLBACK)
+        // =========================================================
+        function getActiveCredentials() {
+            const url = SUPABASE_URL || localStorage.getItem(LS_KEYS.SB_URL) || '';
+            const key = SUPABASE_ANON_KEY || localStorage.getItem(LS_KEYS.SB_KEY) || '';
+            return { url: url.trim(), key: key.trim() };
+        }
+
+        async function initApp() {
+            const { url, key } = getActiveCredentials();
+            if (url && key) {
+                const ok = await connectSupabase(url, key, false);
+                if (!ok) loadLocalData();
+            } else {
+                loadLocalData();
+            }
+            updateDbStatusUI();
+            switchView('desk');
+            startLiveTimers();
+        }
+
+        function loadLocalData() {
+            isSupabaseConnected = false;
+            try {
+                state.tasks = JSON.parse(localStorage.getItem(LS_KEYS.TASKS) || '[]');
+                state.logs = JSON.parse(localStorage.getItem(LS_KEYS.LOGS) || '[]');
+                const savedSettings = JSON.parse(localStorage.getItem(LS_KEYS.SETTINGS) || 'null');
+                if (savedSettings) {
+                    state.settings = {
+                        crm_status: { Sandhya: 'Available', Ashwathy: 'Available', ...(savedSettings.crm_status || {}) },
+                        reminder_hours: savedSettings.reminder_hours || 6
+                    };
+                }
+            } catch (e) {
+                state.tasks = [];
+                state.logs = [];
+            }
+            renderAll();
+        }
+
+        function saveLocalData() {
+            localStorage.setItem(LS_KEYS.TASKS, JSON.stringify(state.tasks));
+            localStorage.setItem(LS_KEYS.LOGS, JSON.stringify(state.logs));
+            localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(state.settings));
+        }
+
+        async function connectSupabase(url, key, showFeedback = true) {
+            try {
+                if (realtimeChannel && supabaseClient) {
+                    await supabaseClient.removeChannel(realtimeChannel);
+                }
+                supabaseClient = window.supabase.createClient(url, key);
+
+                // Fetch initial data from all 3 tables
+                const [tasksRes, logsRes, settingsRes] = await Promise.all([
+                    supabaseClient.from('tasks').select('*'),
+                    supabaseClient.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(100),
+                    supabaseClient.from('crm_settings').select('*').eq('id', 'default').maybeSingle()
+                ]);
+
+                if (tasksRes.error) throw tasksRes.error;
+                if (logsRes.error) throw logsRes.error;
+
+                state.tasks = tasksRes.data || [];
+                state.logs = logsRes.data || [];
+                if (settingsRes.data) {
+                    state.settings = {
+                        crm_status: settingsRes.data.crm_status || { Sandhya: 'Available', Ashwathy: 'Available' },
+                        reminder_hours: settingsRes.data.reminder_hours || 6
+                    };
+                }
+
+                isSupabaseConnected = true;
+                updateDbStatusUI();
+                renderAll();
+
+                // Subscribe to Realtime postgres_changes on all 3 tables
+                realtimeChannel = supabaseClient
+                    .channel('swasya-crm-realtime')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => refreshSupabaseTasks())
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs' }, () => refreshSupabaseLogs())
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_settings' }, () => refreshSupabaseSettings())
+                    .subscribe();
+
+                if (showFeedback) showToast('Connected to Supabase Realtime!');
+                return true;
+            } catch (err) {
+                console.error('Supabase connection failed:', err);
+                isSupabaseConnected = false;
+                updateDbStatusUI();
+                if (showFeedback) showToast('Connection failed. Check URL, Key & SQL tables.', 'error');
+                return false;
+            }
+        }
+
+        async function refreshSupabaseTasks() {
+            if (!supabaseClient) return;
+            const { data } = await supabaseClient.from('tasks').select('*');
+            if (data) {
+                state.tasks = data;
+                renderAll();
+            }
+        }
+
+        async function refreshSupabaseLogs() {
+            if (!supabaseClient) return;
+            const { data } = await supabaseClient.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(100);
+            if (data) {
+                state.logs = data;
+                renderAll();
+            }
+        }
+
+        async function refreshSupabaseSettings() {
+            if (!supabaseClient) return;
+            const { data } = await supabaseClient.from('crm_settings').select('*').eq('id', 'default').maybeSingle();
+            if (data) {
+                state.settings = {
+                    crm_status: data.crm_status || { Sandhya: 'Available', Ashwathy: 'Available' },
+                    reminder_hours: data.reminder_hours || 6
+                };
+                renderAll();
+            }
+        }
+
+        // =========================================================
+        // DATA MUTATIONS
+        // =========================================================
+        async function dbCreateTask(taskObj) {
+            if (isSupabaseConnected && supabaseClient) {
+                const { data, error } = await supabaseClient.from('tasks').insert([taskObj]).select();
+                if (error) {
+                    showToast('Failed to save task to Supabase', 'error');
+                    return;
+                }
+                if (data && data[0]) {
+                    state.tasks.push(data[0]);
+                    renderAll();
+                }
+            } else {
+                const localTask = { id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), ...taskObj };
+                state.tasks.push(localTask);
+                saveLocalData();
+                renderAll();
+            }
+        }
+
+        async function dbUpdateTask(taskId, updates) {
+            if (isSupabaseConnected && supabaseClient) {
+                const { error } = await supabaseClient.from('tasks').update(updates).eq('id', taskId);
+                if (error) {
+                    showToast('Failed to update task', 'error');
+                    return;
+                }
+                const idx = state.tasks.findIndex(t => t.id === taskId);
+                if (idx !== -1) state.tasks[idx] = { ...state.tasks[idx], ...updates };
+                renderAll();
+            } else {
+                const idx = state.tasks.findIndex(t => t.id === taskId);
+                if (idx !== -1) {
+                    state.tasks[idx] = { ...state.tasks[idx], ...updates };
+                    saveLocalData();
+                    renderAll();
+                }
+            }
+        }
+
+        async function dbUpdateSettings(updates) {
+            state.settings = { ...state.settings, ...updates };
+            if (isSupabaseConnected && supabaseClient) {
+                await supabaseClient.from('crm_settings').upsert({
+                    id: 'default',
+                    crm_status: state.settings.crm_status,
+                    reminder_hours: state.settings.reminder_hours
+                });
+            } else {
+                saveLocalData();
+            }
+            renderAll();
+        }
+
+        async function dbAddLog(actor, action) {
+            const logEntry = { actor, action, created_at: Date.now() };
+            if (isSupabaseConnected && supabaseClient) {
+                await supabaseClient.from('activity_logs').insert([logEntry]);
+            } else {
+                state.logs.unshift({ id: 'log-' + Date.now(), ...logEntry });
+                if (state.logs.length > 150) state.logs.pop();
+                saveLocalData();
+                renderRemindersAndLog();
+            }
+        }
+
+        // =========================================================
+        // HELPERS & FORMATTING
+        // =========================================================
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function isFounder(name) {
+            return FOUNDERS.includes(name);
+        }
+
+        function formatRelative(ts) {
+            if (!ts) return 'Just now';
+            const diff = Math.max(0, Date.now() - ts);
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return 'Just now';
+            if (mins < 60) return `${mins}m ago`;
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) return `${hrs}h ${mins % 60}m ago`;
+            const days = Math.floor(hrs / 24);
+            return `${days}d ago`;
+        }
+
+        function formatDateTime(ts) {
+            if (!ts) return '—';
+            return new Date(ts).toLocaleString('en-IN', {
+                day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function formatTimer(startTs) {
+            if (!startTs) return '00:00:00';
+            const sec = Math.max(0, Math.floor((Date.now() - startTs) / 1000));
+            const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function getHoursUntouched(task) {
+            const ref = task.updated_at || task.created_at || Date.now();
+            return (Date.now() - ref) / 3600000;
+        }
+
+        function isOverdue(task) {
+            if (task.status === 'Completed') return false;
+            return getHoursUntouched(task) >= state.settings.reminder_hours;
+        }
+
+        function isToday(ts) {
+            if (!ts) return false;
+            const d = new Date(ts);
+            const now = new Date();
+            return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        }
+
+        function getSortedOpenTasks() {
+            return state.tasks
+                .filter(t => t.status !== 'Completed')
+                .sort((a, b) => {
+                    const sDiff = (STATUS_WEIGHT[a.status] || 2) - (STATUS_WEIGHT[b.status] || 2);
+                    if (sDiff !== 0) return sDiff;
+                    const pDiff = (PRIORITY_WEIGHT[a.priority] || 3) - (PRIORITY_WEIGHT[b.priority] || 3);
+                    if (pDiff !== 0) return pDiff;
+                    return (a.created_at || 0) - (b.created_at || 0);
+                });
+        }
+
+        function badgeCategory(cat) {
+            const styles = {
+                'Legal': 'bg-purple-50 text-purple-700 border-purple-200/70',
+                'Documentation': 'bg-sky-50 text-sky-700 border-sky-200/70',
+                'Receipt': 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+            };
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${styles[cat] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHtml(cat)}</span>`;
+        }
+
+        function badgePriority(prio) {
+            const styles = {
+                'Urgent': 'bg-rose-50 text-rose-700 border-rose-200/80',
+                'High': 'bg-amber-50 text-amber-700 border-amber-200/80',
+                'Normal': 'bg-slate-100 text-slate-600 border-slate-200/80'
+            };
+            const dot = prio === 'Urgent' ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1"></span>' : '';
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${styles[prio] || styles.Normal}">${dot}${escapeHtml(prio)}</span>`;
+        }
+
+        function badgeStatus(status) {
+            const styles = {
+                'In Progress': 'bg-slate-900 text-white border-slate-900',
+                'Pending': 'bg-slate-100 text-slate-700 border-slate-200',
+                'Completed': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            };
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${styles[status] || styles.Pending}">${escapeHtml(status)}</span>`;
+        }
+
+        function renderRequesterInline(name) {
+            if (isFounder(name)) {
+                return `<span class="inline-flex items-center gap-1 font-semibold text-slate-800">${escapeHtml(name)} <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/90">Founder</span></span>`;
+            }
+            return `<span class="font-medium text-slate-700">${escapeHtml(name)}</span>`;
+        }
+
+        function getAvailabilityStyle(avail) {
+            const map = {
+                'Available': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'Working on Task': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                'In Meeting': 'bg-amber-50 text-amber-700 border-amber-200',
+                'Site Visit': 'bg-sky-50 text-sky-700 border-sky-200',
+                'Away': 'bg-slate-100 text-slate-600 border-slate-200'
+            };
+            return map[avail] || map['Available'];
+        }
+
+        // =========================================================
+        // RENDER FUNCTIONS
+        // =========================================================
+        function renderAll() {
+            renderNavBadges();
+            renderLiveDesk();
+            renderPriorityQueue();
+            renderCompletedArchive();
+            renderRemindersAndLog();
+            if (state.selectedTaskId) renderTaskDrawer(state.selectedTaskId);
+            lucide.createIcons();
+        }
+
+        function renderNavBadges() {
+            const openTasks = state.tasks.filter(t => t.status !== 'Completed');
+            const completedTasks = state.tasks.filter(t => t.status === 'Completed');
+            const overdueTasks = openTasks.filter(t => isOverdue(t));
+
+            document.getElementById('badge-nav-desk').textContent = openTasks.filter(t => t.status === 'In Progress').length;
+            document.getElementById('badge-nav-queue').textContent = openTasks.length;
+            document.getElementById('badge-nav-completed').textContent = completedTasks.length;
+            document.getElementById('badge-nav-reminders').textContent = overdueTasks.length;
+        }
+
+        function renderLiveDesk() {
+            const openTasks = getSortedOpenTasks();
+            const urgentPending = openTasks.filter(t => t.priority === 'Urgent').length;
+            const completedToday = state.tasks.filter(t => t.status === 'Completed' && isToday(t.completed_at)).length;
+            const overdueCount = openTasks.filter(t => isOverdue(t)).length;
+
+            document.getElementById('kpi-active').textContent = openTasks.length;
+            document.getElementById('kpi-urgent').textContent = urgentPending;
+            document.getElementById('kpi-completed-today').textContent = completedToday;
+            document.getElementById('kpi-overdue').textContent = overdueCount;
+
+            // Unassigned callout
+            const unassigned = openTasks.filter(t => t.assigned_to === 'Unassigned');
+            const callout = document.getElementById('unassigned-callout');
+            if (unassigned.length > 0) {
+                callout.classList.remove('hidden');
+                document.getElementById('unassigned-count').textContent = unassigned.length;
+            } else {
+                callout.classList.add('hidden');
+            }
+
+            // Render Sandhya & Ashwathy Live Status Cards
+            const grid = document.getElementById('crm-desk-grid');
+            grid.innerHTML = CRM_TEAM.map(member => {
+                const avail = state.settings.crm_status[member.name] || 'Available';
+                const memberTasks = state.tasks.filter(t => t.assigned_to === member.name);
+                const activeTask = memberTasks.find(t => t.status === 'In Progress');
+                const upNext = openTasks.filter(t => t.assigned_to === member.name && t.status === 'Pending').slice(0, 2);
+
+                const pendingCount = memberTasks.filter(t => t.status === 'Pending').length;
+                const completedCount = memberTasks.filter(t => t.status === 'Completed').length;
+                const memberOverdue = memberTasks.filter(t => isOverdue(t)).length;
+
+                return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-5">
+                    <!-- Header -->
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                ${member.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-base font-bold text-slate-900">${member.name}</h3>
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${member.badgeClass}">${member.role}</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5">${activeTask ? 'Actively working on a task' : 'Ready for assignment'}</p>
+                            </div>
+                        </div>
+
+                        <select onchange="changeAvailability('${member.name}', this.value)" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border cursor-pointer focus:outline-none ${getAvailabilityStyle(avail)}">
+                            ${AVAILABILITY_OPTIONS.map(opt => `<option value="${opt}" ${opt === avail ? 'selected' : ''}>${opt}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <!-- Currently Working On Spotlight -->
+                    ${activeTask ? `
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/90 p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse-dot"></span>
+                                    Currently Working On
+                                </span>
+                                <span class="font-mono text-xs font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200" data-timer-start="${activeTask.started_at || activeTask.updated_at}">
+                                    ${formatTimer(activeTask.started_at || activeTask.updated_at)}
+                                </span>
+                            </div>
+                            <div>
+                                <h4 onclick="openTaskDrawer('${activeTask.id}')" class="text-sm font-bold text-slate-900 hover:underline cursor-pointer">${escapeHtml(activeTask.title)}</h4>
+                                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(activeTask.plot_ref)}</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                ${badgeCategory(activeTask.category)}
+                                ${badgePriority(activeTask.priority)}
+                                <span class="text-slate-400">&bull;</span>
+                                <span class="text-slate-500">Req: ${renderRequesterInline(activeTask.requested_by)}</span>
+                            </div>
+                            <div class="pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
+                                <button onclick="markTaskDone('${activeTask.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer transition-colors">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Mark Done
+                                </button>
+                                <button onclick="pauseTask('${activeTask.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg cursor-pointer transition-colors">
+                                    <i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause
+                                </button>
+                                <button onclick="openTaskDrawer('${activeTask.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg cursor-pointer transition-colors ml-auto">
+                                    <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Open Thread
+                                </button>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                            <p class="text-sm font-semibold text-slate-600">Idle — Ready for next task</p>
+                            <p class="text-xs text-slate-400 mt-1">No active task in progress right now.</p>
+                        </div>
+                    `}
+
+                    <!-- Up Next Preview (Top 2) -->
+                    <div class="space-y-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Up Next</p>
+                        ${upNext.length > 0 ? upNext.map(t => `
+                            <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50">
+                                <div onclick="openTaskDrawer('${t.id}')" class="min-w-0 flex-1 cursor-pointer">
+                                    <div class="flex items-center gap-1.5">
+                                        ${badgePriority(t.priority)}
+                                        <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(t.title)}</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(t.plot_ref)} &bull; ${escapeHtml(t.requested_by)}</p>
+                                </div>
+                                <button onclick="startTask('${t.id}', '${member.name}')" class="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg shrink-0 cursor-pointer">
+                                    Start Now
+                                </button>
+                            </div>
+                        `).join('') : `
+                            <p class="text-xs text-slate-400 py-1">No queued tasks assigned.</p>
+                        `}
+                    </div>
+
+                    <!-- Footer Stats -->
+                    <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-slate-50 rounded-xl py-2">
+                            <p class="text-sm font-bold text-slate-900">${pendingCount}</p>
+                            <p class="text-[11px] text-slate-500">Pending</p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl py-2">
+                            <p class="text-sm font-bold text-emerald-600">${completedCount}</p>
+                            <p class="text-[11px] text-slate-500">Completed</p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl py-2">
+                            <p class="text-sm font-bold ${memberOverdue > 0 ? 'text-rose-600' : 'text-slate-900'}">${memberOverdue}</p>
+                            <p class="text-[11px] text-slate-500">Overdue</p>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renderPriorityQueue() {
+            const container = document.getElementById('queue-list-container');
+            const openTasks = getSortedOpenTasks();
+            const rankMap = new Map();
+            openTasks.forEach((t, i) => rankMap.set(t.id, i + 1));
+
+            const { search, category, assignee, requester, priority } = state.queueFilters;
+            const q = search.trim().toLowerCase();
+            const hasFilters = q || category !== 'All' || assignee !== 'All' || requester !== 'All' || priority !== 'All';
+            document.getElementById('q-reset').classList.toggle('hidden', !hasFilters);
+
+            const filtered = openTasks.filter(t => {
+                if (category !== 'All' && t.category !== category) return false;
+                if (assignee !== 'All' && t.assigned_to !== assignee) return false;
+                if (requester !== 'All' && t.requested_by !== requester) return false;
+                if (priority !== 'All' && t.priority !== priority) return false;
+                if (q) {
+                    const hay = `${t.title} ${t.plot_ref} ${t.requested_by} ${t.assigned_to} ${t.notes || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (openTasks.length === 0) {
+                container.innerHTML = `
+                    <div class="p-12 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Your Priority Queue is Empty</h3>
+                            <p class="text-xs text-slate-500 mt-1">Start logging legal, documentation, or receipt tasks for Sandhya &amp; Ashwathy.</p>
+                        </div>
+                        <button onclick="openNewTaskModal()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Create First Task</span>
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="p-10 text-center">
+                        <p class="text-sm font-semibold text-slate-700">No tasks match your filters</p>
+                        <button onclick="resetQueueFilters()" class="mt-2 text-xs font-semibold text-slate-900 underline cursor-pointer">Reset filters</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(task => {
+                const rank = rankMap.get(task.id);
+                const commentsCount = (task.comments || []).length;
+                const overdue = isOverdue(task);
+                const startTarget = (task.assigned_to === 'Sandhya' || task.assigned_to === 'Ashwathy')
+                    ? task.assigned_to
+                    : (state.actingAs === 'Sandhya' || state.actingAs === 'Ashwathy' ? state.actingAs : 'Sandhya');
+
+                return `
+                <div class="p-4 sm:px-5 hover:bg-slate-50/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div onclick="openTaskDrawer('${task.id}')" class="flex items-start gap-3.5 min-w-0 flex-1 cursor-pointer">
+                        <div class="w-8 h-8 rounded-lg ${rank <= 2 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'} text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            #${rank}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                ${badgeCategory(task.category)}
+                                ${badgePriority(task.priority)}
+                                ${badgeStatus(task.status)}
+                                ${overdue ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">&gt;${state.settings.reminder_hours}h Overdue</span>` : ''}
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(task.title)}</h4>
+                            <p class="text-xs text-slate-500 mt-0.5 truncate">${escapeHtml(task.plot_ref)}</p>
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-500">
+                                <span>Req: ${renderRequesterInline(task.requested_by)}</span>
+                                <span>&bull;</span>
+                                <span>${formatRelative(task.created_at)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pl-11 lg:pl-0 shrink-0">
+                        <select onchange="reassignTask('${task.id}', this.value)" class="text-xs font-semibold bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 focus:outline-none cursor-pointer">
+                            <option value="Unassigned" ${task.assigned_to === 'Unassigned' ? 'selected' : ''}>Unassigned</option>
+                            <option value="Sandhya" ${task.assigned_to === 'Sandhya' ? 'selected' : ''}>Sandhya</option>
+                            <option value="Ashwathy" ${task.assigned_to === 'Ashwathy' ? 'selected' : ''}>Ashwathy</option>
+                        </select>
+
+                        ${task.status === 'Pending' ? `
+                            <button onclick="startTask('${task.id}', '${startTarget}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer">
+                                Start
+                            </button>
+                        ` : `
+                            <button onclick="markTaskDone('${task.id}')" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer">
+                                Done
+                            </button>
+                        `}
+
+                        <button onclick="openTaskDrawer('${task.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl cursor-pointer">
+                            <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+                            <span>${commentsCount}</span>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renderCompletedArchive() {
+            const container = document.getElementById('completed-list-container');
+            const completed = state.tasks
+                .filter(t => t.status === 'Completed')
+                .sort((a, b) => (b.completed_at || 0) - (a.completed_at || 0));
+
+            if (completed.length === 0) {
+                container.innerHTML = `
+                    <div class="p-12 text-center space-y-2">
+                        <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">No completed tasks yet</p>
+                        <p class="text-xs text-slate-400">Finished tasks will automatically be archived here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const { search, category, assignee } = state.completedFilters;
+            const q = search.trim().toLowerCase();
+            const filtered = completed.filter(t => {
+                if (category !== 'All' && t.category !== category) return false;
+                if (assignee !== 'All' && t.assigned_to !== assignee) return false;
+                if (q && !`${t.title} ${t.plot_ref} ${t.requested_by}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">No completed tasks match your search.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(task => `
+                <div class="p-4 sm:px-5 hover:bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div onclick="openTaskDrawer('${task.id}')" class="min-w-0 flex-1 cursor-pointer">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            ${badgeCategory(task.category)}
+                            <span class="text-xs text-emerald-700 font-semibold">Completed ${formatDateTime(task.completed_at)}</span>
+                        </div>
+                        <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(task.title)}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(task.plot_ref)} &bull; Req: ${renderRequesterInline(task.requested_by)} &bull; By: <strong class="text-slate-700">${escapeHtml(task.assigned_to)}</strong></p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="reopenTask('${task.id}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer">Reopen</button>
+                        <button onclick="openTaskDrawer('${task.id}')" class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl cursor-pointer">View Thread</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderRemindersAndLog() {
+            const thresh = state.settings.reminder_hours;
+            const activeCls = 'bg-white text-slate-900 shadow-xs';
+            const inactiveCls = 'text-slate-500 hover:text-slate-800';
+            document.getElementById('btn-thresh-6').className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${thresh === 6 ? activeCls : inactiveCls}`;
+            document.getElementById('btn-thresh-12').className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${thresh === 12 ? activeCls : inactiveCls}`;
+
+            const overdueTasks = getSortedOpenTasks().filter(t => isOverdue(t));
+            const overdueEl = document.getElementById('overdue-tasks-list');
+
+            if (overdueTasks.length === 0) {
+                overdueEl.innerHTML = `
+                    <div class="p-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                        <p class="text-sm font-semibold text-slate-700">No overdue tasks</p>
+                        <p class="text-xs text-slate-400 mt-0.5">All open tasks are within the ${thresh}-hour threshold.</p>
+                    </div>
+                `;
+            } else {
+                overdueEl.innerHTML = overdueTasks.map(t => `
+                    <div onclick="openTaskDrawer('${t.id}')" class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 flex items-center justify-between gap-3 cursor-pointer hover:bg-rose-50/70">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                ${badgePriority(t.priority)}
+                                ${badgeCategory(t.category)}
+                            </div>
+                            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(t.title)}</p>
+                            <p class="text-xs text-slate-500 truncate">${escapeHtml(t.plot_ref)} &bull; Assigned: <strong>${escapeHtml(t.assigned_to)}</strong></p>
+                        </div>
+                        <span class="text-xs font-bold text-rose-600 shrink-0">${getHoursUntouched(t).toFixed(1)}h</span>
+                    </div>
+                `).join('');
+            }
+
+            // Reminder Digest Text
+            const openAll = getSortedOpenTasks();
+            const lines = [
+                `SWASYA CRM HUB — ${thresh}H REMINDER DIGEST`,
+                `To: Sandhya (CRM Head) & Ashwathy (Junior CRM)`,
+                `Generated: ${new Date().toLocaleString('en-IN')}`,
+                `------------------------------------------`,
+                `Open Tasks: ${openAll.length} | Overdue (>${thresh}h): ${overdueTasks.length}`
+            ];
+            if (overdueTasks.length > 0) {
+                lines.push('');
+                lines.push(`OVERDUE TASKS REQUIRING ATTENTION:`);
+                overdueTasks.forEach((t, idx) => {
+                    lines.push(`${idx + 1}. [${t.priority.toUpperCase()} - ${t.category}] ${t.title}`);
+                    lines.push(`   Ref: ${t.plot_ref} | Req: ${t.requested_by} | Assigned: ${t.assigned_to} (${getHoursUntouched(t).toFixed(1)}h)`);
+                });
+            } else {
+                lines.push('', 'No overdue tasks at this time.');
+            }
+            document.getElementById('reminder-digest-preview').textContent = lines.join('\n');
+
+            // Activity Log
+            document.getElementById('activity-log-count').textContent = state.logs.length;
+            const logEl = document.getElementById('activity-log-list');
+            if (state.logs.length === 0) {
+                logEl.innerHTML = `
+                    <div class="py-10 text-center">
+                        <p class="text-sm font-semibold text-slate-600">No activity recorded yet</p>
+                        <p class="text-xs text-slate-400 mt-1">Actions like creating, starting, or completing tasks will appear here.</p>
+                    </div>
+                `;
+            } else {
+                logEl.innerHTML = state.logs.map(l => `
+                    <div class="flex items-start gap-2.5 text-xs pb-3 border-b border-slate-100 last:border-0">
+                        <span class="w-2 h-2 rounded-full bg-slate-300 mt-1.5 shrink-0"></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-slate-700 leading-relaxed"><strong class="text-slate-900">${escapeHtml(l.actor)}</strong> ${escapeHtml(l.action)}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">${formatDateTime(l.created_at)}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderTaskDrawer(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            document.getElementById('drawer-badges').innerHTML = `
+                ${badgeCategory(task.category)}
+                ${badgePriority(task.priority)}
+                ${badgeStatus(task.status)}
+            `;
+            document.getElementById('drawer-title').textContent = task.title;
+            document.getElementById('drawer-plot').textContent = task.plot_ref;
+            document.getElementById('drawer-notes').textContent = task.notes || 'No additional notes provided.';
+            document.getElementById('drawer-requester').innerHTML = renderRequesterInline(task.requested_by);
+            document.getElementById('drawer-created').textContent = formatDateTime(task.created_at);
+            document.getElementById('drawer-updated').textContent = formatDateTime(task.updated_at);
+            document.getElementById('drawer-status').textContent = task.status;
+
+            const startTarget = (task.assigned_to === 'Sandhya' || task.assigned_to === 'Ashwathy') ? task.assigned_to : 'Sandhya';
+            document.getElementById('drawer-controls').innerHTML = `
+                <select onchange="reassignTask('${task.id}', this.value)" class="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 cursor-pointer">
+                    <option value="Unassigned" ${task.assigned_to === 'Unassigned' ? 'selected' : ''}>Unassigned</option>
+                    <option value="Sandhya" ${task.assigned_to === 'Sandhya' ? 'selected' : ''}>Sandhya</option>
+                    <option value="Ashwathy" ${task.assigned_to === 'Ashwathy' ? 'selected' : ''}>Ashwathy</option>
+                </select>
+                <select onchange="changeTaskPriority('${task.id}', this.value)" class="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 cursor-pointer">
+                    <option value="Urgent" ${task.priority === 'Urgent' ? 'selected' : ''}>Urgent</option>
+                    <option value="High" ${task.priority === 'High' ? 'selected' : ''}>High</option>
+                    <option value="Normal" ${task.priority === 'Normal' ? 'selected' : ''}>Normal</option>
+                </select>
+                <div class="ml-auto flex items-center gap-1.5">
+                    ${task.status === 'Pending' ? `<button onclick="startTask('${task.id}', '${startTarget}')" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg cursor-pointer">Start</button>` : ''}
+                    ${task.status !== 'Completed' ? `<button onclick="markTaskDone('${task.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg cursor-pointer">Done</button>` : `<button onclick="reopenTask('${task.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-700 text-white rounded-lg cursor-pointer">Reopen</button>`}
+                </div>
+            `;
+
+            const comments = task.comments || [];
+            document.getElementById('drawer-comment-count').textContent = `${comments.length} ${comments.length === 1 ? 'entry' : 'entries'}`;
+            const listEl = document.getElementById('drawer-comments');
+            if (comments.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No concerns or updates posted yet.</p>`;
+            } else {
+                listEl.innerHTML = comments.map(c => `
+                    <div class="p-3 rounded-xl border border-slate-200/80 bg-white">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-xs">${renderRequesterInline(c.author)}</span>
+                            <span class="text-[11px] text-slate-400">${formatRelative(c.timestamp)}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${escapeHtml(c.text)}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // =========================================================
+        // USER ACTIONS
+        // =========================================================
+        function switchView(viewName) {
+            state.view = viewName;
+            const meta = {
+                desk: { title: 'Live Desk', sub: "Real-time visibility into Sandhya & Ashwathy's active workload" },
+                queue: { title: 'Priority Queue', sub: 'Auto-ranked legal, documentation, and receipt tasks' },
+                completed: { title: 'Completed', sub: 'Archive of resolved CRM tasks' },
+                reminders: { title: 'Reminders & Log', sub: '6h / 12h overdue alerts and chronological activity feed' }
+            };
+            document.getElementById('view-title').textContent = meta[viewName].title;
+            document.getElementById('view-subtitle').textContent = meta[viewName].sub;
+
+            ['desk', 'queue', 'completed', 'reminders'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+                const navBtn = document.getElementById(`nav-${v}`);
+                if (v === viewName) {
+                    navBtn.className = 'nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white transition-colors cursor-pointer';
+                } else {
+                    navBtn.className = 'nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer';
+                }
+            });
+            toggleMobileSidebar(false);
+            renderAll();
+        }
+
+        function toggleMobileSidebar(open) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('mobile-sidebar-backdrop');
+            if (open) {
+                sb.classList.remove('-translate-x-full');
+                bd.classList.remove('hidden');
+            } else {
+                sb.classList.add('-translate-x-full');
+                bd.classList.add('hidden');
+            }
+        }
+
+        async function changeAvailability(member, status) {
+            const updated = { ...state.settings.crm_status, [member]: status };
+            await dbUpdateSettings({ crm_status: updated });
+            await dbAddLog(member, `updated availability to "${status}"`);
+            showToast(`${member} is now ${status}`);
+        }
+
+        async function startTask(taskId, member) {
+            const now = Date.now();
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            // Pause any other active task for this CRM member
+            const prevActive = state.tasks.find(t => t.assigned_to === member && t.status === 'In Progress' && t.id !== taskId);
+            if (prevActive) {
+                await dbUpdateTask(prevActive.id, { status: 'Pending', updated_at: now });
+            }
+
+            await dbUpdateTask(taskId, { status: 'In Progress', assigned_to: member, started_at: now, updated_at: now });
+            await dbUpdateSettings({ crm_status: { ...state.settings.crm_status, [member]: 'Working on Task' } });
+            await dbAddLog(member, `started working on "${task.title}"`);
+            showToast(`${member} started task`);
+        }
+
+        async function pauseTask(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            await dbUpdateTask(taskId, { status: 'Pending', updated_at: Date.now() });
+            await dbAddLog(state.actingAs, `paused "${task.title}"`);
+            showToast('Task moved back to Pending');
+        }
+
+        async function markTaskDone(taskId) {
+            const now = Date.now();
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            await dbUpdateTask(taskId, { status: 'Completed', completed_at: now, updated_at: now });
+            await dbAddLog(state.actingAs === 'Team Member' ? task.assigned_to : state.actingAs, `completed "${task.title}"`);
+            showToast('Task marked as Completed');
+        }
+
+        async function reopenTask(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            await dbUpdateTask(taskId, { status: 'Pending', completed_at: null, updated_at: Date.now() });
+            await dbAddLog(state.actingAs, `reopened "${task.title}"`);
+            showToast('Task reopened');
+        }
+
+        async function reassignTask(taskId, assignee) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            await dbUpdateTask(taskId, { assigned_to: assignee, updated_at: Date.now() });
+            await dbAddLog(state.actingAs, `assigned "${task.title}" to ${assignee}`);
+            showToast(`Assigned to ${assignee}`);
+        }
+
+        async function changeTaskPriority(taskId, priority) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            await dbUpdateTask(taskId, { priority, updated_at: Date.now() });
+            await dbAddLog(state.actingAs, `changed priority of "${task.title}" to ${priority}`);
+            showToast(`Priority updated to ${priority}`);
+        }
+
+        async function setReminderThreshold(hours) {
+            await dbUpdateSettings({ reminder_hours: hours });
+            showToast(`Reminder threshold set to ${hours} hours`);
+        }
+
+        function filterUnassignedInQueue() {
+            state.queueFilters.assignee = 'Unassigned';
+            document.getElementById('q-assignee').value = 'Unassigned';
+            switchView('queue');
+        }
+
+        function resetQueueFilters() {
+            state.queueFilters = { search: '', category: 'All', assignee: 'All', requester: 'All', priority: 'All' };
+            document.getElementById('q-search').value = '';
+            document.getElementById('q-category').value = 'All';
+            document.getElementById('q-assignee').value = 'All';
+            document.getElementById('q-requester').value = 'All';
+            document.getElementById('q-priority').value = 'All';
+            renderPriorityQueue();
+            lucide.createIcons();
+        }
+
+        // =========================================================
+        // MODALS & DRAWERS
+        // =========================================================
+        function openNewTaskModal() {
+            if (FOUNDERS.includes(state.actingAs) || SALES_TEAM.includes(state.actingAs)) {
+                document.getElementById('nt-requester').value = state.actingAs;
+            }
+            const m = document.getElementById('new-task-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeNewTaskModal() {
+            const m = document.getElementById('new-task-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function openTaskDrawer(taskId) {
+            state.selectedTaskId = taskId;
+            if (state.actingAs !== 'Team Member') {
+                document.getElementById('comment-author').value = state.actingAs;
+            }
+            renderTaskDrawer(taskId);
+            document.getElementById('drawer-backdrop').classList.remove('hidden');
+            const d = document.getElementById('task-drawer');
+            d.classList.remove('drawer-closed');
+            d.classList.add('drawer-open');
+            lucide.createIcons();
+        }
+
+        function closeTaskDrawer() {
+            state.selectedTaskId = null;
+            document.getElementById('drawer-backdrop').classList.add('hidden');
+            const d = document.getElementById('task-drawer');
+            d.classList.remove('drawer-open');
+            d.classList.add('drawer-closed');
+        }
+
+        function openDbModal() {
+            const { url, key } = getActiveCredentials();
+            document.getElementById('db-url-input').value = url;
+            document.getElementById('db-key-input').value = key;
+            document.getElementById('db-test-msg').textContent = '';
+            document.getElementById('btn-disconnect-db').classList.toggle('hidden', !isSupabaseConnected);
+            document.getElementById('local-reset-section').classList.toggle('hidden', isSupabaseConnected);
+            resetConfirmUI();
+            const m = document.getElementById('db-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeDbModal() {
+            const m = document.getElementById('db-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        async function saveAndConnectSupabase() {
+            const url = document.getElementById('db-url-input').value.trim();
+            const key = document.getElementById('db-key-input').value.trim();
+            const msg = document.getElementById('db-test-msg');
+            if (!url || !key) {
+                msg.textContent = 'Please enter both URL and Anon Key.';
+                msg.className = 'text-xs font-medium text-rose-600';
+                return;
+            }
+            msg.textContent = 'Connecting...';
+            msg.className = 'text-xs font-medium text-slate-500';
+            localStorage.setItem(LS_KEYS.SB_URL, url);
+            localStorage.setItem(LS_KEYS.SB_KEY, key);
+            const ok = await connectSupabase(url, key, true);
+            if (ok) {
+                msg.textContent = 'Connected!';
+                msg.className = 'text-xs font-semibold text-emerald-600';
+                document.getElementById('btn-disconnect-db').classList.remove('hidden');
+                document.getElementById('local-reset-section').classList.add('hidden');
+            } else {
+                msg.textContent = 'Failed. Verify credentials & SQL tables.';
+                msg.className = 'text-xs font-semibold text-rose-600';
+            }
+        }
+
+        async function disconnectSupabase() {
+            if (realtimeChannel && supabaseClient) {
+                await supabaseClient.removeChannel(realtimeChannel);
+            }
+            supabaseClient = null;
+            isSupabaseConnected = false;
+            localStorage.removeItem(LS_KEYS.SB_URL);
+            localStorage.removeItem(LS_KEYS.SB_KEY);
+            loadLocalData();
+            updateDbStatusUI();
+            closeDbModal();
+            showToast('Switched to Local Mode');
+        }
+
+        function updateDbStatusUI() {
+            const dot = document.getElementById('db-status-dot');
+            const label = document.getElementById('db-status-label');
+            const sub = document.getElementById('db-status-sub');
+            if (isSupabaseConnected) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse-dot shrink-0';
+                label.textContent = 'Supabase Live';
+                sub.textContent = 'Real-time sync active';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+                label.textContent = 'Local Mode — Setup DB';
+                sub.textContent = 'Click to connect Supabase';
+            }
+        }
+
+        function showResetConfirm() {
+            document.getElementById('reset-confirm-wrap').innerHTML = `
+                <div class="flex items-center gap-1.5">
+                    <button onclick="executeLocalReset()" class="px-2.5 py-1.5 text-xs font-semibold bg-rose-600 text-white rounded-lg cursor-pointer">Confirm Clear</button>
+                    <button onclick="resetConfirmUI()" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 text-slate-600 rounded-lg cursor-pointer">Cancel</button>
+                </div>
+            `;
+        }
+
+        function resetConfirmUI() {
+            document.getElementById('reset-confirm-wrap').innerHTML = `
+                <button onclick="showResetConfirm()" class="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer">Clear Local Data</button>
+            `;
+        }
+
+        function executeLocalReset() {
+            localStorage.removeItem(LS_KEYS.TASKS);
+            localStorage.removeItem(LS_KEYS.LOGS);
+            localStorage.removeItem(LS_KEYS.SETTINGS);
+            state.tasks = [];
+            state.logs = [];
+            state.settings = { crm_status: { Sandhya: 'Available', Ashwathy: 'Available' }, reminder_hours: 6 };
+            resetConfirmUI();
+            closeDbModal();
+            renderAll();
+            showToast('Local data cleared');
+        }
+
+        // =========================================================
+        // CLIPBOARD & TOASTS
+        // =========================================================
+        function copyToClipboard(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(successMsg);
+        }
+
+        function copyReminderDigest() {
+            copyToClipboard(document.getElementById('reminder-digest-preview').textContent, 'Reminder digest copied!');
+        }
+
+        function copySqlSnippet() {
+            copyToClipboard(document.getElementById('sql-snippet').textContent, 'SQL setup copied!');
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'} text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-opacity`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 250);
+            }, 2600);
+        }
+
+        // =========================================================
+        // EVENT LISTENERS & TIMERS
+        // =========================================================
+        document.getElementById('acting-as-select').addEventListener('change', (e) => {
+            state.actingAs = e.target.value;
+        });
+
+        document.getElementById('new-task-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const now = Date.now();
+            const requester = document.getElementById('nt-requester').value;
+            const title = document.getElementById('nt-title').value.trim();
+            const taskObj = {
+                title,
+                plot_ref: document.getElementById('nt-plot').value.trim(),
+                category: document.getElementById('nt-category').value,
+                priority: document.getElementById('nt-priority').value,
+                requested_by: requester,
+                assigned_to: document.getElementById('nt-assignee').value,
+                status: 'Pending',
+                notes: document.getElementById('nt-notes').value.trim(),
+                comments: [],
+                created_at: now,
+                started_at: null,
+                updated_at: now,
+                completed_at: null
+            };
+            await dbCreateTask(taskObj);
+            await dbAddLog(requester, `created task "${title}"`);
+            e.target.reset();
+            closeNewTaskModal();
+            showToast('Task added to Priority Queue');
+        });
+
+        document.getElementById('comment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!state.selectedTaskId) return;
+            const input = document.getElementById('comment-text');
+            const text = input.value.trim();
+            if (!text) return;
+            const author = document.getElementById('comment-author').value;
+            const task = state.tasks.find(t => t.id === state.selectedTaskId);
+            if (!task) return;
+
+            const now = Date.now();
+            const updatedComments = [...(task.comments || []), { author, text, timestamp: now }];
+            await dbUpdateTask(task.id, { comments: updatedComments, updated_at: now });
+            await dbAddLog(author, `posted a concern on "${task.title}"`);
+            input.value = '';
+            showToast('Concern posted');
+        });
+
+        // Queue Filters
+        ['search', 'category', 'assignee', 'requester', 'priority'].forEach(key => {
+            const el = document.getElementById(`q-${key}`);
+            el.addEventListener(key === 'search' ? 'input' : 'change', (e) => {
+                state.queueFilters[key] = e.target.value;
+                renderPriorityQueue();
+                lucide.createIcons();
+            });
+        });
+
+        // Completed Filters
+        ['search', 'category', 'assignee'].forEach(key => {
+            const el = document.getElementById(`c-${key}`);
+            el.addEventListener(key === 'search' ? 'input' : 'change', (e) => {
+                state.completedFilters[key] = e.target.value;
+                renderCompletedArchive();
+                lucide.createIcons();
+            });
+        });
+
+        function startLiveTimers() {
+            setInterval(() => {
+                document.querySelectorAll('[data-timer-start]').forEach(el => {
+                    const start = Number(el.getAttribute('data-timer-start'));
+                    el.textContent = formatTimer(start);
+                });
+            }, 1000);
+        }
+
+        // Boot App
+        initApp();
+    </script>
+</body>
+</html>
